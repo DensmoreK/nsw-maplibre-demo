@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>NSW Locations Map</title>
+
+    <link
+      href="https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.css"
+      rel="stylesheet"
+    />
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="map" aria-label="Interactive map of NSW locations"></div>
+
+<script type="module">
+
+import * as maplibregl from
+  'https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.mjs';
+
+
+const basemaps = {
+    hybrid: {
+        type: 'vector',
+        url: 'https://portal.spatial.nsw.gov.au/vectortileservices/rest/services/Hosted/NSW_BaseMap_VectorTile_Hybrid/VectorTileServer'
+    },
+
+    imagery: {
+        type: 'raster',
+        url: 'https://portal.spatial.nsw.gov.au/aid/tile/rest/services/NSWWebImagery/MapServer'
+    }
+};
+
+// Select the basemap
+const selectedBasemap = basemaps.hybrid;
+
+// Get selected basemap URL
+const basemapURL = selectedBasemap.url;
+
+// Style URL for vector tile basemaps
+const styleURL = basemapURL + '/resources/styles/root.json';
+
+// Convert relative resource URLs into absolute URLs
+function resolveStyleURL(url) {
+
+    if (!url || typeof url !== 'string') {
+        return url;
+    }
+
+    // Leave absolute URLs unchanged
+    if (/^https?:\/\//i.test(url)) {
+        return url;
+    }
+
+    return new URL(
+        url,
+        styleURL
+    ).href;
+}
+
+// Download and correct the style
+async function loadBasemapStyle() {
+
+    const response = await fetch(styleURL);
+
+    if (!response.ok) {
+        throw new Error(
+            `Failed to load basemap style: ${response.status}`
+        );
+    }
+
+    const style = await response.json();
+
+    // Fix sprite URL
+    if (style.sprite) {
+        style.sprite = resolveStyleURL(style.sprite);
+    }
+
+    // Fix glyph URL
+    if (style.glyphs) {
+
+        let glyphURL = resolveStyleURL(style.glyphs);
+
+        // Ensure required MapLibre placeholders exist
+        if (!glyphURL.includes('{fontstack}') ||
+            !glyphURL.includes('{range}')) {
+
+            glyphURL =
+                basemapURL +
+                '/resources/fonts/{fontstack}/{range}.pbf';
+        }
+
+        style.glyphs = glyphURL;
+    }
+
+    // Fix ArcGIS vector tile source URLs
+    if (style.sources) {
+
+        for (const source of Object.values(style.sources)) {
+
+            if (source.type === 'vector') {
+
+                // Use the ArcGIS VectorTileServer tile endpoint
+                source.tiles = [
+                    basemapURL + '/tile/{z}/{y}/{x}.pbf'
+                ];
+
+                // Remove relative TileJSON URL
+                delete source.url;
+
+                // ArcGIS vector tile cache uses 512px tiles
+                source.tileSize = 512;
+
+            } else {
+
+                // Resolve URLs for other source types
+                if (source.url) {
+                    source.url = resolveStyleURL(source.url);
+                }
+
+                if (source.tiles) {
+                    source.tiles = source.tiles.map(resolveStyleURL);
+                }
+            }
+        }
+    }
+
+    return style;
+}
+
+// Get the appropriate basemap style
+async function getBasemapStyle() {
+
+    // Vector tile basemap
+    if (selectedBasemap.type === 'vector') {
+        return await loadBasemapStyle();
+    }
+
+    // Raster MapServer basemap
+    if (selectedBasemap.type === 'raster') {
+
+        return {
+            version: 8,
+
+            sources: {
+                'raster-basemap': {
+                    type: 'raster',
+
+                    tiles: [
+                        basemapURL + '/tile/{z}/{y}/{x}'
+                    ],
+
+                    tileSize: 256,
+
+                    attribution: 'NSW Spatial Services'
+                }
+            },
+
+            layers: [
+                {
+                    id: 'raster-basemap-layer',
+                    type: 'raster',
+                    source: 'raster-basemap'
+                }
+            ]
+        };
+    }
+
+    throw new Error('Unsupported basemap type');
+}
+
+const basemapStyle = await getBasemapStyle();
+
+// Initial map extent
+const initialView = {
+    center: [149.1, -33.3],
+    zoom: 7
+};
+
+// Create map
+const map = new maplibregl.Map({
+    container: 'map',
+    style: basemapStyle,
+    center: initialView.center,
+    zoom: initialView.zoom
+});
+
+// Add zoom controls
+map.addControl(
+    new maplibregl.NavigationControl(),
+    'top-right'
+);
+
+// Custom Home control
+class HomeControl {
+
+    onAdd(map) {
+        this.map = map;
+
+        this.container = document.createElement('div');
+        this.container.className =
+            'maplibregl-ctrl maplibregl-ctrl-group';
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.title = 'Return to initial map view';
+        button.setAttribute('aria-label', 'Home');
+
+        // Home icon
+        button.innerHTML = `
+            <svg width="20" height="20"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+                <path d="M3 10L12 3L21 10"/>
+                <path d="M5 9V21H19V9"/>
+                <path d="M9 21V14H15V21"/>
+            </svg>
+        `;
+
+        button.addEventListener('click', () => {
+            this.map.flyTo({
+                center: initialView.center,
+                zoom: initialView.zoom,
+                bearing: 0,
+                pitch: 0,
+                essential: true
+            });
+        });
+
+        this.container.appendChild(button);
+
+        return this.container;
+    }
+
+    onRemove() {
+        this.container.remove();
+        this.map = undefined;
+    }
+}
+
+// Add Home button
+map.addControl(new HomeControl(), 'top-right');
+
+// Load spatial data
+map.on('load', () => {
+
+    map.addSource('locations', {
+        type: 'geojson',
+        data: './locations.geojson'
+    });
+
+    // Display points
+    map.addLayer({
+        id: 'location-points',
+        type: 'circle',
+        source: 'locations',
+
+        paint: {
+            'circle-radius': 8,
+            'circle-color': '#D7153A',
+            'circle-stroke-width': 2,
+            'circle-stroke-color': '#ffffff'
+        }
+    });
+
+    // Popups
+    map.on('click', 'location-points', (e) => {
+
+        const feature = e.features[0];
+
+        const coordinates =
+            feature.geometry.coordinates.slice();
+
+        const name = feature.properties.name;
+        const description = feature.properties.description;
+
+        const popupContent = document.createElement('div');
+        const heading = document.createElement('strong');
+        const details = document.createElement('p');
+
+        heading.textContent = name;
+        details.textContent = description;
+
+        popupContent.append(heading, details);
+
+        new maplibregl.Popup()
+            .setLngLat(coordinates)
+            .setDOMContent(popupContent)
+            .addTo(map);
+    });
+
+    // Change cursor on hover
+    map.on('mouseenter', 'location-points', () => {
+        map.getCanvas().style.cursor = 'pointer';
+    });
+
+    map.on('mouseleave', 'location-points', () => {
+        map.getCanvas().style.cursor = '';
+    });
+
+});
+
+</script>
+
+</body>
+</html>

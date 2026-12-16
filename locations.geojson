@@ -1,0 +1,50 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          149.5775,
+          -33.4193
+        ]
+      },
+      "properties": {
+        "id": "1",
+        "name": "Bathurst",
+        "description": "Regional centre"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          149.1,
+          -33.2836
+        ]
+      },
+      "properties": {
+        "id": "2",
+        "name": "Orange",
+        "description": "Regional centre"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          148.6011,
+          -32.2569
+        ]
+      },
+      "properties": {
+        "id": "3",
+        "name": "Dubbo",
+        "description": "Regional centre"
+      }
+    }
+  ]
+}
