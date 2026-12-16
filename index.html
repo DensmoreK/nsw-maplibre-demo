@@ -45,11 +45,16 @@ const basemaps = {
     imagery: {
         type: 'raster',
         url: 'https://portal.spatial.nsw.gov.au/aid/tile/rest/services/NSWWebImagery/MapServer'
+    },
+
+    openfreemap: {
+        type: 'style',
+        url: 'https://tiles.openfreemap.org/styles/positron'
     }
 };
 
 // Select the basemap
-const selectedBasemap = basemaps.imagery;
+const selectedBasemap = basemaps.openfreemap;
 
 // Get selected basemap URL
 const basemapURL = selectedBasemap.url;
