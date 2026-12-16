@@ -153,6 +153,11 @@ async function loadBasemapStyle() {
 // Get the appropriate basemap style
 async function getBasemapStyle() {
 
+    // Standard MapLibre style URL
+    if (selectedBasemap.type === 'style') {
+        return selectedBasemap.url;
+    }
+        
     // Vector tile basemap
     if (selectedBasemap.type === 'vector') {
         return await loadBasemapStyle();
